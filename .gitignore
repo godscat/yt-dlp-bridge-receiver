@@ -9,3 +9,6 @@ coverage/
 *.log
 .DS_Store
 .zed/tasks.json
+.agent-handoff/
+AGENT_HANDOFF.md
+AGENT_SESSION_PROMPTS.md
