@@ -1,0 +1,39 @@
+{
+  "name": "yt-dlp-bridge-receiver",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "description": "Windows headless receiver and Web UI for the yt-dlp Bridge userscript",
+  "author": "godscat",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build && esbuild src/server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server/index.js --sourcemap",
+    "start": "node dist/server/index.js",
+    "type-check": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . --cache",
+    "lint:fix": "eslint . --fix --cache",
+    "check": "pnpm type-check && pnpm lint && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@fastify/static": "11.0.0",
+    "fastify": "5.12.10",
+    "smol-toml": "1.9.1",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "10.0.0",
+    "@types/node": "24.19.5",
+    "@vitejs/plugin-vue": "6.1.2",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.4"
+  }
+}

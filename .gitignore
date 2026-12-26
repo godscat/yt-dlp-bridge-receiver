@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.pnpm-store/
+.pnpm-home/
+.npm-cache/
+.eslintcache
+.smoke/
+*.log
+.DS_Store
+.zed/tasks.json

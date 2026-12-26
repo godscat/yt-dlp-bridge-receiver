@@ -1,0 +1,40 @@
+# yt-dlp Bridge Receiver configuration example
+# The Web UI rewrites config.toml and does not preserve comments.
+# Manual edits take effect after restarting the receiver.
+
+[server]
+submitHost = "127.0.0.1"
+submitPort = 17826
+adminHost = "127.0.0.1"
+adminPort = 17827
+
+[download]
+directory = "D:/Downloads/yt-dlp-bridge"
+filenameTemplate = "%(title).180B [%(id)s].%(ext)s"
+maxConcurrent = 2
+maxPending = 50
+
+[ytdlp]
+path = "D:/app/MediaDownloader/local/bin/yt-dlp.exe"
+# Optional built-in MediaDownloader preset id, e.g. "other-best-av"; "" or "none" disables
+preset = ""
+# Add explicit yt-dlp options here, for example:
+extraArgs = []
+usePageReferer = true
+
+[cookies]
+# merge | browser | file | none
+mode = "merge"
+file = ""
+
+# Optional per-site settings. Match uses URL.hostname.
+[profiles."www.douyin.com"]
+match = ["douyin.com", "*.douyin.com"]
+downloadDirectory = ""
+ytdlp = ""
+# "" inherits [ytdlp].preset, "none" disables it, or use a preset id
+preset = ""
+cookieMode = ""
+cookiesFile = ""
+extraArgs = []
+referer = ""
