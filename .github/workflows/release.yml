@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+
+      - name: Verify tag matches package.json version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${VERSION}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check, lint, test and build
+        run: pnpm check
+
+      - name: Package release zip
+        run: |
+          FOLDER="yt-dlp-bridge-receiver-${GITHUB_REF_NAME}"
+          mkdir -p "release/${FOLDER}"
+          cp -r dist docs package.json pnpm-lock.yaml pnpm-workspace.yaml README.md "release/${FOLDER}/"
+          cd release
+          zip -r "${FOLDER}.zip" "${FOLDER}"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ASSET="release/yt-dlp-bridge-receiver-${GITHUB_REF_NAME}.zip"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${ASSET}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${ASSET}" \
+              --title "yt-dlp Bridge Receiver ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --verify-tag
+          fi

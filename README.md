@@ -36,6 +36,15 @@ pnpm start -- --data-dir "$env:LOCALAPPDATA\yt-dlp-bridge"
 node dist\server\index.js --data-dir "C:\Users\<你>\AppData\Local\yt-dlp-bridge"
 ```
 
+也可以从 GitHub Releases 下载 `yt-dlp-bridge-receiver-vX.Y.Z.zip`。解压后进入目录执行：
+
+```powershell
+pnpm install --prod
+node dist\server\index.js
+```
+
+压缩包包含 `dist/server`、`dist/web`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`README.md` 和 `docs/`，需要 Node 24+ 与 pnpm 12.14.0。
+
 打开 <http://127.0.0.1:17827>。首次启动会：
 
 1. 创建数据目录和 `config.toml`（默认数据目录在 Windows 为 `%LOCALAPPDATA%\yt-dlp-bridge`）。
@@ -237,6 +246,18 @@ pnpm check   # 以上四项依次执行
 测试使用 Vitest；队列和运行时测试中依赖 `#!/bin/sh` 假脚本的用例在 Windows 上跳过，其余 API/配置/Cookie/预设测试跨平台。2026-12-25 在 WSL（Node 24.19.0）验证 44 项测试与真实进程冒烟；2026-12-26 增加 MediaDownloader 预设与完整参数展示后在 Windows（Node v26.13.0）验证 50 项通过、4 项 shell 用例跳过，WSL 隔离副本全量 54 项通过。
 
 注意：`node_modules` 与平台相关（原生依赖会区分 Windows/WSL）。不要在同一份目录里交替用 WSL 和 Windows 安装/运行；当前仓库的 `node_modules` 是 Windows 平台。
+
+## 发布
+
+GitHub Release 由 `.github/workflows/release.yml` 在推送 `v*` tag 时自动创建。`package.json` 的 `version` 必须与 tag 一致（例如 tag `v0.1.0` 对应 `0.1.0`）。
+
+```bash
+# 修改 package.json 中的 version 并提交后
+git tag v0.1.0
+git push origin main v0.1.0
+```
+
+工作流会执行 `pnpm check`（类型检查、lint、测试、构建），然后创建 Release 并上传 `yt-dlp-bridge-receiver-v0.1.0.zip`。已经存在同名 Release 时，重新运行工作流只会覆盖上传压缩包。
 
 ## 已知限制与待验证
 
