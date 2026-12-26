@@ -1,8 +1,8 @@
 # yt-dlp Bridge Receiver
 
-浏览器油猴脚本 `userscript.yt-dlp-bridge` 的本机接收端：接收提交请求，按站点配置选择 yt-dlp 并把任务排队下载，同时提供一个只监听回环地址的 Web 管理界面。
+浏览器油猴脚本 [godscat/userscript.yt-dlp-bridge](https://github.com/godscat/userscript.yt-dlp-bridge) 的本机接收端：接收提交请求，按站点配置选择 yt-dlp 并把任务排队下载，同时提供一个只监听回环地址的 Web 管理界面。
 
-发送端仓库在同级的 `../userscript.yt-dlp-bridge`，HTTP 协议见该仓库的 `docs/bridge-protocol.md`。本仓库只负责接收端。
+发送端在独立仓库 [godscat/userscript.yt-dlp-bridge](https://github.com/godscat/userscript.yt-dlp-bridge) 中实现（本地 checkout 通常位于 `../userscript.yt-dlp-bridge`），HTTP 协议见其 [`docs/bridge-protocol.md`](https://github.com/godscat/userscript.yt-dlp-bridge/blob/master/docs/bridge-protocol.md)。本仓库只负责接收端。
 
 ## 功能
 
@@ -66,7 +66,7 @@ node dist\server\index.js
 
 ## 首次配对
 
-1. 在发送端（浏览器 ScriptCat 面板）打开 yt-dlp Bridge。
+1. 在配套发送端（[userscript.yt-dlp-bridge](https://github.com/godscat/userscript.yt-dlp-bridge)，浏览器 ScriptCat 面板）打开 yt-dlp Bridge；首次使用可从其 [Releases](https://github.com/godscat/userscript.yt-dlp-bridge/releases) 下载 `yt-dlp-bridge.user.js` 安装。
 2. 在接收端 Web UI 的“配对”页点击“生成配对码”。
 3. 把 6 位配对码和提交地址（默认 `http://127.0.0.1:17826`）填入发送端并确认。
 4. 配对成功后，在任意视频页点击发送按钮；任务会出现在“下载任务”页。
