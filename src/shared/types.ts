@@ -1,7 +1,6 @@
 export const PROTOCOL_VERSION = 1 as const
 
 export const DEFAULT_SUBMIT_PORT = 17826
-export const DEFAULT_ADMIN_PORT = 17827
 export const DEFAULT_SERVICE_NAME = 'yt-dlp-bridge'
 
 export type CookieMode = 'merge' | 'browser' | 'file' | 'none'
@@ -84,8 +83,6 @@ export type ApiEnvelope<T> = ApiSuccess<T> | ApiErrorBody
 export interface ServerConfig {
   submitHost: string
   submitPort: number
-  adminHost: string
-  adminPort: number
 }
 
 export interface DownloadConfig {
@@ -167,7 +164,6 @@ export interface AdminStatusData {
   protocolVersion: number
   uptimeSeconds: number
   submitEndpoint: string
-  adminEndpoint: string
   queue: Record<TaskStatus, number>
   pairing: PairingStatus
   configPath: string

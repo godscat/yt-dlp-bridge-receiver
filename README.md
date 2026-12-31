@@ -14,7 +14,7 @@
 - 把发送端传来的 JSON Cookie 转成 yt-dlp 需要的 Netscape 临时文件；支持 `merge` / `browser` / `file` / `none` 四种模式。
 - TOML 配置（默认下载位置、默认 yt-dlp、Cookie 设置、站点 profile），Web UI 保存时会校验路径和可执行文件。
 - Vue 3 + Vite Web UI：概览、配对与客户端管理、任务历史与日志、手动提交 URL、配置与运行时测试。
-- 仅监听回环地址；默认提交端口 `17826`，管理/Web UI 端口 `17827`。
+- 仅监听回环地址；提交接口与管理 Web UI 共用同一端口（默认 `17826`）。
 
 ## 环境要求
 
@@ -45,11 +45,11 @@ node dist\server\index.js
 
 压缩包包含 `dist/server`、`dist/web`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`README.md` 和 `docs/`，需要 Node 24+ 与 pnpm 12.14.0。
 
-打开 <http://127.0.0.1:17827>。首次启动会：
+打开 <http://127.0.0.1:17826>。首次启动会：
 
 1. 创建数据目录和 `config.toml`（默认数据目录在 Windows 为 `%LOCALAPPDATA%\yt-dlp-bridge`）。
 2. 创建默认下载目录（默认 `~/Downloads/yt-dlp-bridge`，Windows 即 `%USERPROFILE%\Downloads\yt-dlp-bridge`）。
-3. 启动提交接口 `http://127.0.0.1:17826` 和管理界面 `http://127.0.0.1:17827`。
+3. 启动 HTTP 服务 `http://127.0.0.1:17826`（提交接口与管理界面共用）。
 
 默认配置里的 yt-dlp 路径是 `yt-dlp`。如果它不在 PATH 中，概览页会显示提示，请在“配置”页填入完整路径并点击“测试运行”。
 
@@ -83,10 +83,10 @@ node dist\server\index.js
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `submitHost` | `127.0.0.1` | 提交接口监听地址，只允许回环地址 |
-| `submitPort` | `17826` | 发送端连接的端口 |
-| `adminHost` | `127.0.0.1` | 管理 API 与 Web UI 监听地址，只允许回环地址 |
-| `adminPort` | `17827` | Web UI 端口 |
+| `submitHost` | `127.0.0.1` | HTTP 服务监听地址（提交接口与管理界面共用），只允许回环地址 |
+| `submitPort` | `17826` | 提交接口与 Web UI 共用的端口 |
+
+旧配置中的 `adminHost` / `adminPort` 仍会被读取但已废弃并被忽略，启动时会显示警告；删除这两个字段即可。
 
 ### `[download]`
 
@@ -182,7 +182,7 @@ preset = "other-best-av"
 
 ## Web UI
 
-- **概览**：运行状态、队列统计、提交/管理地址、当前下载目录与 yt-dlp 路径、配置警告。
+- **概览**：运行状态、队列统计、接收端地址、当前下载目录与 yt-dlp 路径、配置警告。
 - **下载任务**：任务历史、状态过滤、进度、取消/删除、日志与详情（输出文件、退出码、实际传给 yt-dlp 的参数、Referer）、手动提交 URL。
 - **配对**：生成/关闭配对码、查看已配对客户端、撤销客户端。
 - **配置**：默认下载目录与文件名模板、并发与等待上限、yt-dlp 路径与运行时测试、默认/站点预设、额外参数、Cookie 模式/文件、站点 profile 编辑。
@@ -191,7 +191,9 @@ Web UI 只允许本机访问，没有登录认证；请勿通过反向代理、�
 
 ## HTTP API 摘要
 
-提交服务（默认 `127.0.0.1:17826`）：
+HTTP 服务（默认 `127.0.0.1:17826`，发送端提交接口、管理 API 与 Web UI 共用该端口）。
+
+发送端提交接口：
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
@@ -199,7 +201,7 @@ Web UI 只允许本机访问，没有登录认证；请勿通过反向代理、�
 | `POST` | `/api/v1/pair` | 配对码 | 校验配对码并保存 token 哈希 |
 | `POST` | `/api/v1/submit` | Bearer token | 校验后入队并立即返回 `taskId` |
 
-管理服务（默认 `127.0.0.1:17827`，仅本机）：
+管理 API（仅本机，无登录认证）：
 
 - `GET /api/admin/status`
 - `GET/PUT /api/admin/config`
@@ -212,7 +214,7 @@ Web UI 只允许本机访问，没有登录认证；请勿通过反向代理、�
 
 ## 安全约束
 
-- 提交服务和管理服务只允许绑定回环地址（`127.x.x.x`、`::1`、`localhost`）；配置校验会拒绝 `0.0.0.0` 等非回环地址。
+- HTTP 服务只允许绑定回环地址（`127.x.x.x`、`::1`、`localhost`）；配置校验会拒绝 `0.0.0.0` 等非回环地址。
 - token 只保存 SHA-256；关闭日志级别也不能恢复明文。
 - Cookie 临时文件权限为 `0600`（POSIX），Windows 下继承用户数据目录 ACL；任务结束即删除。
 - Cookie 不写入 SQLite、不写入日志；任务日志只包含 yt-dlp 输出。
@@ -229,7 +231,7 @@ Web UI 只允许本机访问，没有登录认证；请勿通过反向代理、�
    - 参数：`"<接收端仓库>\dist\server\index.js" --data-dir "%LOCALAPPDATA%\yt-dlp-bridge"`
    - 起始于：`<接收端仓库>`
 4. 取消“只有计算机使用交流电源时才启动此任务”（按需），保持“仅在用户登录时运行”。
-5. 启动任务后打开 <http://127.0.0.1:17827>。
+5. 启动任务后打开 <http://127.0.0.1:17826>。
 
 需要先完成 `pnpm install && pnpm build`，并确保 Node 24 路径正确。任务计划不会自动更新代码，更新后重新运行 `pnpm build` 并重启任务即可。
 

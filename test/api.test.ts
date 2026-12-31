@@ -32,7 +32,7 @@ async function env(options: Parameters<typeof createTestEnv>[0] = {}) {
 describe('submit API', () => {
   it('serves health, pairs a client, hashes its token, and queues a task', async () => {
     const testEnv = await env()
-    const health = await testEnv.submitApp.inject({ method: 'GET', url: '/api/v1/health' })
+    const health = await testEnv.app.inject({ method: 'GET', url: '/api/v1/health' })
     expect(health.statusCode).toBe(200)
     expect(parseJsonBody(health.body)).toEqual({
       ok: true,
@@ -47,12 +47,12 @@ describe('submit API', () => {
       token,
       client: { id: 'client-1', name: 'Test Browser' },
     }
-    const closed = await testEnv.submitApp.inject({ method: 'POST', url: '/api/v1/pair', payload: pairPayload })
+    const closed = await testEnv.app.inject({ method: 'POST', url: '/api/v1/pair', payload: pairPayload })
     expect(closed.statusCode).toBe(409)
     expect(parseJsonBody<{ error: { code: string } }>(closed.body).error.code).toBe('PAIRING_CLOSED')
 
     const code = await generatePairCode(testEnv)
-    const paired = await testEnv.submitApp.inject({
+    const paired = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/pair',
       payload: { ...pairPayload, code },
@@ -65,7 +65,7 @@ describe('submit API', () => {
     expect(client?.tokenHash).not.toBe(token)
     expect(client?.name).toBe('Test Browser')
 
-    const reused = await testEnv.submitApp.inject({
+    const reused = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/pair',
       payload: { ...pairPayload, code },
@@ -73,7 +73,7 @@ describe('submit API', () => {
     expect(reused.statusCode).toBe(410)
     expect(parseJsonBody<{ error: { code: string } }>(reused.body).error.code).toBe('PAIR_CODE_EXPIRED')
 
-    const unauthorized = await testEnv.submitApp.inject({
+    const unauthorized = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       payload: { protocolVersion: 1, clientId: 'client-1', url: 'https://www.douyin.com/video/1', cookies: [] },
@@ -81,7 +81,7 @@ describe('submit API', () => {
     expect(unauthorized.statusCode).toBe(401)
     expect(parseJsonBody<{ error: { code: string } }>(unauthorized.body).error.code).toBe('UNAUTHORIZED')
 
-    const wrongClient = await testEnv.submitApp.inject({
+    const wrongClient = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -89,7 +89,7 @@ describe('submit API', () => {
     })
     expect(wrongClient.statusCode).toBe(401)
 
-    const submit = await testEnv.submitApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -134,7 +134,7 @@ describe('submit API', () => {
     const cookieText = await readFile(cookieFile, 'utf8')
     expect(cookieText).toContain('#HttpOnly_.douyin.com\tTRUE\t/\tTRUE\t0\tttwid\t')
 
-    const invalidUrl = await testEnv.submitApp.inject({
+    const invalidUrl = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -143,7 +143,7 @@ describe('submit API', () => {
     expect(invalidUrl.statusCode).toBe(400)
     expect(parseJsonBody<{ error: { code: string } }>(invalidUrl.body).error.code).toBe('INVALID_URL')
 
-    const badVersion = await testEnv.submitApp.inject({
+    const badVersion = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -152,7 +152,7 @@ describe('submit API', () => {
     expect(badVersion.statusCode).toBe(400)
     expect(parseJsonBody<{ error: { code: string } }>(badVersion.body).error.code).toBe('UNSUPPORTED_PROTOCOL_VERSION')
 
-    const badCookies = await testEnv.submitApp.inject({
+    const badCookies = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -167,14 +167,14 @@ describe('submit API', () => {
     const token = makeToken()
     await pairTestClient(testEnv, token)
 
-    const first = await testEnv.submitApp.inject({
+    const first = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
       payload: { protocolVersion: 1, clientId: 'test-client', url: 'https://example.com/video/1', cookies: [] },
     })
     expect(first.statusCode).toBe(200)
-    const second = await testEnv.submitApp.inject({
+    const second = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -186,7 +186,7 @@ describe('submit API', () => {
 
   it('returns 415 and 400 for wrong request formats', async () => {
     const testEnv = await env()
-    const wrongType = await testEnv.submitApp.inject({
+    const wrongType = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/pair',
       headers: { 'content-type': 'application/xml' },
@@ -194,7 +194,7 @@ describe('submit API', () => {
     })
     expect(wrongType.statusCode).toBe(415)
 
-    const invalidJson = await testEnv.submitApp.inject({
+    const invalidJson = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/pair',
       headers: { 'content-type': 'application/json' },
@@ -208,7 +208,7 @@ describe('submit API', () => {
 describe('admin API', () => {
   it('reads and updates config with profiles, and validates paths', async () => {
     const testEnv = await env()
-    const configResponse = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/config' })
+    const configResponse = await testEnv.app.inject({ method: 'GET', url: '/api/admin/config' })
     expect(configResponse.statusCode).toBe(200)
     const configBody = parseJsonBody<{ ok: true, data: AdminConfigData }>(configResponse.body)
     expect(configBody.data.profiles).toEqual([])
@@ -232,7 +232,7 @@ describe('admin API', () => {
         },
       ],
     }
-    const saved = await testEnv.adminApp.inject({ method: 'PUT', url: '/api/admin/config', payload: editable })
+    const saved = await testEnv.app.inject({ method: 'PUT', url: '/api/admin/config', payload: editable })
     expect(saved.statusCode).toBe(200)
     const savedBody = parseJsonBody<{ ok: true, data: AdminConfigData }>(saved.body)
     expect(savedBody.data.profiles[0]?.name).toBe('example')
@@ -241,7 +241,7 @@ describe('admin API', () => {
       .toBe(path.join(testEnv.dir, 'example-downloads'))
     expect(existsSync(path.join(testEnv.dir, 'example-downloads'))).toBe(true)
 
-    const invalid = await testEnv.adminApp.inject({
+    const invalid = await testEnv.app.inject({
       method: 'PUT',
       url: '/api/admin/config',
       payload: { ...editable, ytdlp: { ...editable.ytdlp, path: path.join(testEnv.dir, 'missing') } },
@@ -249,7 +249,7 @@ describe('admin API', () => {
     expect(invalid.statusCode).toBe(400)
     expect(parseJsonBody<{ error: { code: string } }>(invalid.body).error.code).toBe('CONFIG_INVALID')
 
-    const status = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/status' })
+    const status = await testEnv.app.inject({ method: 'GET', url: '/api/admin/status' })
     expect(status.statusCode).toBe(200)
     const statusBody = parseJsonBody<{ ok: true, data: { queue: Record<string, number>, submitEndpoint: string } }>(status.body)
     expect(statusBody.data.submitEndpoint).toBe('http://127.0.0.1:17826')
@@ -258,7 +258,7 @@ describe('admin API', () => {
 
   it('supports manual submit, listing, detail, cancel, and delete', async () => {
     const testEnv = await env()
-    const submit = await testEnv.adminApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/tasks',
       payload: { url: 'https://example.com/video/9', title: 'Manual video' },
@@ -275,37 +275,37 @@ describe('admin API', () => {
     })
     expect(task?.profileName).toBeNull()
 
-    const list = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/tasks' })
+    const list = await testEnv.app.inject({ method: 'GET', url: '/api/admin/tasks' })
     const listBody = parseJsonBody<{ ok: true, data: TaskListData }>(list.body)
     expect(listBody.data.total).toBe(1)
     expect(listBody.data.items[0]?.id).toBe(taskId)
 
-    const filtered = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/tasks?status=running' })
+    const filtered = await testEnv.app.inject({ method: 'GET', url: '/api/admin/tasks?status=running' })
     expect(parseJsonBody<{ data: TaskListData }>(filtered.body).data.total).toBe(0)
-    const badFilter = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/tasks?status=nope' })
+    const badFilter = await testEnv.app.inject({ method: 'GET', url: '/api/admin/tasks?status=nope' })
     expect(badFilter.statusCode).toBe(400)
 
-    const detail = await testEnv.adminApp.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
+    const detail = await testEnv.app.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
     expect(detail.statusCode).toBe(200)
     const detailBody = parseJsonBody<{ ok: true, data: TaskDetail }>(detail.body)
     expect(detailBody.data.id).toBe(taskId)
     expect(typeof detailBody.data.log).toBe('string')
 
-    const deleteQueued = await testEnv.adminApp.inject({ method: 'DELETE', url: `/api/admin/tasks/${taskId}` })
+    const deleteQueued = await testEnv.app.inject({ method: 'DELETE', url: `/api/admin/tasks/${taskId}` })
     expect(deleteQueued.statusCode).toBe(409)
     expect(parseJsonBody<{ error: { code: string } }>(deleteQueued.body).error.code).toBe('TASK_NOT_FINISHED')
 
-    const cancel = await testEnv.adminApp.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
+    const cancel = await testEnv.app.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
     expect(cancel.statusCode).toBe(200)
     expect(testEnv.db.getTask(taskId)?.status).toBe('canceled')
 
-    const cancelAgain = await testEnv.adminApp.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
+    const cancelAgain = await testEnv.app.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
     expect(cancelAgain.statusCode).toBe(409)
     expect(parseJsonBody<{ error: { code: string } }>(cancelAgain.body).error.code).toBe('TASK_NOT_CANCELABLE')
 
-    const deleted = await testEnv.adminApp.inject({ method: 'DELETE', url: `/api/admin/tasks/${taskId}` })
+    const deleted = await testEnv.app.inject({ method: 'DELETE', url: `/api/admin/tasks/${taskId}` })
     expect(deleted.statusCode).toBe(200)
-    const missing = await testEnv.adminApp.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
+    const missing = await testEnv.app.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
     expect(missing.statusCode).toBe(404)
     expect(parseJsonBody<{ error: { code: string } }>(missing.body).error.code).toBe('TASK_NOT_FOUND')
   })
@@ -315,16 +315,16 @@ describe('admin API', () => {
     const token = makeToken()
     await pairTestClient(testEnv, token, 'client-revoke', 'Revocable Browser')
 
-    const clients = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/clients' })
+    const clients = await testEnv.app.inject({ method: 'GET', url: '/api/admin/clients' })
     expect(clients.statusCode).toBe(200)
     const clientRows = parseJsonBody<{ ok: true, data: { id: string, name: string }[] }>(clients.body).data
     expect(clientRows).toHaveLength(1)
     expect(clientRows[0]).toMatchObject({ id: 'client-revoke', name: 'Revocable Browser' })
     expect(clientRows[0]).not.toHaveProperty('tokenHash')
 
-    const revoke = await testEnv.adminApp.inject({ method: 'DELETE', url: '/api/admin/clients/client-revoke' })
+    const revoke = await testEnv.app.inject({ method: 'DELETE', url: '/api/admin/clients/client-revoke' })
     expect(revoke.statusCode).toBe(200)
-    const submitAfterRevoke = await testEnv.submitApp.inject({
+    const submitAfterRevoke = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -332,7 +332,7 @@ describe('admin API', () => {
     })
     expect(submitAfterRevoke.statusCode).toBe(401)
 
-    const missingRuntime = await testEnv.adminApp.inject({
+    const missingRuntime = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/runtime/test',
       payload: { path: path.join(testEnv.dir, 'missing') },
@@ -347,7 +347,7 @@ describe('admin API', () => {
       path.join(testEnv.dir, 'fake-version.sh'),
       '#!/bin/sh\necho "2026.99.1"\n',
     )
-    const runtime = await testEnv.adminApp.inject({
+    const runtime = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/runtime/test',
       payload: { path: script },
@@ -360,21 +360,21 @@ describe('admin API', () => {
 
   it('manages pairing codes through the admin API', async () => {
     const testEnv = await env()
-    const initial = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/pairing' })
+    const initial = await testEnv.app.inject({ method: 'GET', url: '/api/admin/pairing' })
     expect(parseJsonBody<{ data: { state: string } }>(initial.body).data.state).toBe('none')
 
-    const generated = await testEnv.adminApp.inject({ method: 'POST', url: '/api/admin/pairing/code' })
+    const generated = await testEnv.app.inject({ method: 'POST', url: '/api/admin/pairing/code' })
     const generatedBody = parseJsonBody<{ data: { state: string, code: string } }>(generated.body)
     expect(generatedBody.data.state).toBe('active')
     expect(generatedBody.data.code).toMatch(/^\d{6}$/)
 
-    const closed = await testEnv.adminApp.inject({ method: 'DELETE', url: '/api/admin/pairing' })
+    const closed = await testEnv.app.inject({ method: 'DELETE', url: '/api/admin/pairing' })
     expect(parseJsonBody<{ data: { state: string } }>(closed.body).data.state).toBe('none')
 
     const token = makeToken()
     const code = await generatePairCode(testEnv)
     const badCode = code === '000000' ? '000001' : '000000'
-    const wrong = await testEnv.submitApp.inject({
+    const wrong = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/pair',
       payload: { protocolVersion: 1, code: badCode, token, client: { id: 'client-x' } },
@@ -385,7 +385,7 @@ describe('admin API', () => {
 
   it('stores MediaDownloader preset args in a queued task', async () => {
     const testEnv = await env()
-    const configResponse = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/config' })
+    const configResponse = await testEnv.app.inject({ method: 'GET', url: '/api/admin/config' })
     const config = parseJsonBody<{ ok: true, data: AdminConfigData }>(configResponse.body).data
     const editable: EditableConfig = {
       download: { ...config.download },
@@ -403,10 +403,10 @@ describe('admin API', () => {
         referer: '',
       }],
     }
-    const saved = await testEnv.adminApp.inject({ method: 'PUT', url: '/api/admin/config', payload: editable })
+    const saved = await testEnv.app.inject({ method: 'PUT', url: '/api/admin/config', payload: editable })
     expect(saved.statusCode).toBe(200)
 
-    const submit = await testEnv.adminApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/tasks',
       payload: { url: 'https://example.com/video/preset' },
@@ -417,7 +417,7 @@ describe('admin API', () => {
     const task = testEnv.db.getTask(taskId)
     expect(task?.extraArgs).toEqual(['--global-extra', ...expectedPresetArgs, '--profile-extra'])
 
-    const detail = await testEnv.adminApp.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
+    const detail = await testEnv.app.inject({ method: 'GET', url: `/api/admin/tasks/${taskId}` })
     const detailData = parseJsonBody<{ ok: true, data: TaskDetail }>(detail.body).data
     expect(detailData.hasCookies).toBe(false)
     expect(detailData.extraArgs).toEqual(task?.extraArgs)
@@ -433,7 +433,7 @@ describe('queue limit and manual cookie file', () => {
         config.cookies = { mode: 'file', file: cookieFile }
       },
     })
-    const submit = await testEnv.adminApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/tasks',
       payload: { url: 'https://example.com/video/7' },
@@ -454,7 +454,7 @@ describe('task summary shape', () => {
     const testEnv = await env()
     const token = makeToken()
     await pairTestClient(testEnv, token)
-    const submit = await testEnv.submitApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -474,12 +474,12 @@ describe('task summary shape', () => {
       },
     })
     expect(submit.statusCode).toBe(200)
-    const list = await testEnv.adminApp.inject({ method: 'GET', url: '/api/admin/tasks' })
+    const list = await testEnv.app.inject({ method: 'GET', url: '/api/admin/tasks' })
     expect(list.body).not.toContain('very-secret-value')
     const items = parseJsonBody<{ data: TaskListData }>(list.body).data.items
     const summary: TaskSummary | undefined = items[0]
     expect(summary).toBeDefined()
-    const detail = await testEnv.adminApp.inject({ method: 'GET', url: `/api/admin/tasks/${summary?.id}` })
+    const detail = await testEnv.app.inject({ method: 'GET', url: `/api/admin/tasks/${summary?.id}` })
     expect(detail.body).not.toContain('very-secret-value')
   })
 })

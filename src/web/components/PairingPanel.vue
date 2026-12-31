@@ -150,7 +150,7 @@ onUnmounted(() => {
 
       <ol class="steps">
         <li>打开浏览器里的 yt-dlp Bridge 发送端菜单。</li>
-        <li>接收端地址保持默认 <code>http://127.0.0.1:17826</code>（或使用概览页显示的提交地址）。</li>
+        <li>接收端地址保持默认 <code>http://127.0.0.1:17826</code>（或使用概览页显示的接收端地址）。</li>
         <li>填入上面的 6 位配对码并确认配对。</li>
       </ol>
     </section>

@@ -49,12 +49,8 @@ function formatUptime(totalSeconds: number): string {
       </div>
       <div class="endpoint-grid">
         <div class="endpoint">
-          <span class="endpoint-label">发送端提交地址</span>
+          <span class="endpoint-label">接收端地址（提交 / 管理共用）</span>
           <code>{{ status.submitEndpoint }}</code>
-        </div>
-        <div class="endpoint">
-          <span class="endpoint-label">本管理界面</span>
-          <code>{{ status.adminEndpoint }}</code>
         </div>
         <div class="endpoint">
           <span class="endpoint-label">配对状态</span>

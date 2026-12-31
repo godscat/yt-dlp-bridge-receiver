@@ -8,8 +8,7 @@ import { fileExists } from './paths'
 import { registerAdminRoutes } from './routes/admin'
 import { registerSubmitRoutes } from './routes/submit'
 
-export const MAX_SUBMIT_BODY_BYTES = 2 * 1024 * 1024
-export const MAX_ADMIN_BODY_BYTES = 2 * 1024 * 1024
+export const MAX_BODY_BYTES = 2 * 1024 * 1024
 
 export interface AppBuildOptions {
   logger?: FastifyServerOptions['logger']
@@ -70,21 +69,10 @@ function installErrorHandling(app: FastifyInstance): void {
   })
 }
 
-export async function buildSubmitApp(context: ReceiverContext, options: AppBuildOptions = {}): Promise<FastifyInstance> {
+export async function buildApp(context: ReceiverContext, options: AppBuildOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: options.logger ?? false,
-    bodyLimit: MAX_SUBMIT_BODY_BYTES,
-  })
-  installCommonHooks(app)
-  installErrorHandling(app)
-  registerSubmitRoutes(app, context)
-  return app
-}
-
-export async function buildAdminApp(context: ReceiverContext, options: AppBuildOptions = {}): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger: options.logger ?? false,
-    bodyLimit: MAX_ADMIN_BODY_BYTES,
+    bodyLimit: MAX_BODY_BYTES,
   })
   installCommonHooks(app)
   installErrorHandling(app)
@@ -103,6 +91,7 @@ export async function buildAdminApp(context: ReceiverContext, options: AppBuildO
     })
   }
 
+  registerSubmitRoutes(app, context)
   registerAdminRoutes(app, context)
   return app
 }

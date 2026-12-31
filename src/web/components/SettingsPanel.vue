@@ -266,7 +266,7 @@ onMounted(() => {
           <div>
             <h2>接收端</h2>
             <p class="muted">
-              监听地址和端口在 config.toml 中修改，重启接收端后生效。
+              监听地址和端口在 config.toml 中修改，重启接收端后生效；提交接口与 Web UI 共用该端口。
             </p>
           </div>
         </div>
@@ -274,7 +274,7 @@ onMounted(() => {
           <div v-if="server">
             <dt>监听地址</dt>
             <dd>
-              <code>提交 {{ server.submitHost }}:{{ server.submitPort }} · 管理 {{ server.adminHost }}:{{ server.adminPort }}</code>
+              <code>{{ server.submitHost }}:{{ server.submitPort }}</code>
             </dd>
           </div>
           <div>

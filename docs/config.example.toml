@@ -3,10 +3,9 @@
 # Manual edits take effect after restarting the receiver.
 
 [server]
+# 提交接口与 Web UI 共用；只允许回环地址
 submitHost = "127.0.0.1"
 submitPort = 17826
-adminHost = "127.0.0.1"
-adminPort = 17827
 
 [download]
 directory = "D:/Downloads/yt-dlp-bridge"

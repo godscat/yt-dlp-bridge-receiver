@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { buildAdminApp, buildSubmitApp } from '../src/server/app'
+import { buildApp } from '../src/server/app'
 import { ConfigStore, defaultConfig, serializeConfig } from '../src/server/config'
 import { createReceiverContext } from '../src/server/context'
 import { ReceiverDatabase } from '../src/server/db'
@@ -27,8 +27,7 @@ export async function createTestEnv(options: TestEnvOptions = {}): Promise<{
   db: ReceiverDatabase
   pairing: PairingManager
   context: ReturnType<typeof createReceiverContext>
-  submitApp: Awaited<ReturnType<typeof buildSubmitApp>>
-  adminApp: Awaited<ReturnType<typeof buildAdminApp>>
+  app: Awaited<ReturnType<typeof buildApp>>
   cleanup: () => Promise<void>
 }> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'yt-dlp-bridge-test-'))
@@ -54,18 +53,17 @@ export async function createTestEnv(options: TestEnvOptions = {}): Promise<{
     pairing,
     paths,
   })
-  const submitApp = await buildSubmitApp(context)
-  const adminApp = await buildAdminApp(context)
+  const app = await buildApp(context)
   if (options.startQueue) await context.queue.start()
 
   const cleanup = async (): Promise<void> => {
     await context.queue.stop()
-    await Promise.allSettled([submitApp.close(), adminApp.close()])
+    await Promise.allSettled([app.close()])
     db.close()
     await rm(dir, { recursive: true, force: true })
   }
 
-  return { dir, paths, configStore, db, pairing, context, submitApp, adminApp, cleanup }
+  return { dir, paths, configStore, db, pairing, context, app, cleanup }
 }
 
 export async function writeExecutableScript(filePath: string, content: string): Promise<string> {
@@ -84,7 +82,7 @@ export function makeToken(): string {
 }
 
 export async function generatePairCode(env: TestEnv): Promise<string> {
-  const response = await env.adminApp.inject({ method: 'POST', url: '/api/admin/pairing/code' })
+  const response = await env.app.inject({ method: 'POST', url: '/api/admin/pairing/code' })
   const body = parseJsonBody<{ ok: boolean, data?: { code?: string } }>(response.body)
   if (response.statusCode !== 200 || !body.data?.code) {
     throw new Error(`生成配对码失败：${response.statusCode} ${response.body}`)
@@ -99,7 +97,7 @@ export async function pairTestClient(
   name = 'Test Browser',
 ): Promise<void> {
   const code = await generatePairCode(env)
-  const response = await env.submitApp.inject({
+  const response = await env.app.inject({
     method: 'POST',
     url: '/api/v1/pair',
     payload: {

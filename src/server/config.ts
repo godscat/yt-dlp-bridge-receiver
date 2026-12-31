@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parse, stringify } from 'smol-toml'
 import { findBuiltinPreset, PRESET_NONE } from '../shared/presets'
-import { COOKIE_MODES, DEFAULT_ADMIN_PORT, DEFAULT_SUBMIT_PORT } from '../shared/types'
+import { COOKIE_MODES, DEFAULT_SUBMIT_PORT } from '../shared/types'
 import { errorMessage, ReceiverError } from './errors'
 import { ensureDirectoryWritable, fileExists, isLoopbackHost, resolveExecutable, resolveUserPath } from './paths'
 
@@ -15,6 +15,7 @@ export const PROFILE_NAME_MAX_LENGTH = 64
 
 const TOP_LEVEL_KEYS = ['server', 'download', 'ytdlp', 'cookies', 'profiles']
 const SERVER_KEYS = ['submitHost', 'submitPort', 'adminHost', 'adminPort']
+const LEGACY_ADMIN_KEYS = ['adminHost', 'adminPort'] as const
 const DOWNLOAD_KEYS = ['directory', 'filenameTemplate', 'maxConcurrent', 'maxPending']
 const YTDLP_KEYS = ['path', 'preset', 'extraArgs', 'usePageReferer']
 const COOKIES_KEYS = ['mode', 'file']
@@ -125,15 +126,19 @@ function normalizeServer(raw: unknown): ReceiverConfig['server'] {
   assertKnownKeys(record, SERVER_KEYS, 'server')
   const fallback = defaultServer()
   const submitHost = record.submitHost === undefined ? fallback.submitHost : readString(record, 'submitHost', 'server.submitHost', 255)
-  const adminHost = record.adminHost === undefined ? fallback.adminHost : readString(record, 'adminHost', 'server.adminHost', 255)
   if (!isLoopbackHost(submitHost)) throw configError(`server.submitHost 只允许回环地址，当前为 ${submitHost}`)
-  if (!isLoopbackHost(adminHost)) throw configError(`server.adminHost 只允许回环地址，当前为 ${adminHost}`)
 
   const submitPort = readInteger(record, 'submitPort', 'server.submitPort', fallback.submitPort, 1, 65535)
-  const adminPort = readInteger(record, 'adminPort', 'server.adminPort', fallback.adminPort, 1, 65535)
-  if (submitPort === adminPort) throw configError('server.submitPort 与 server.adminPort 不能相同')
 
-  return { submitHost, submitPort, adminHost, adminPort }
+  return { submitHost, submitPort }
+}
+
+function legacyAdminWarning(raw: unknown, server: ReceiverConfig['server']): string | null {
+  const root = isRecord(raw) ? raw : {}
+  const record = isRecord(root.server) ? root.server : {}
+  const keys = LEGACY_ADMIN_KEYS.filter(key => key in record)
+  if (keys.length === 0) return null
+  return `server.${keys.join('、server.')} 已废弃并被忽略；提交接口与管理界面现在共用 ${server.submitHost}:${server.submitPort}，请删除旧字段`
 }
 
 function normalizeDownload(raw: unknown): DownloadConfig {
@@ -251,8 +256,6 @@ export function defaultServer(): ReceiverConfig['server'] {
   return {
     submitHost: '127.0.0.1',
     submitPort: DEFAULT_SUBMIT_PORT,
-    adminHost: '127.0.0.1',
-    adminPort: DEFAULT_ADMIN_PORT,
   }
 }
 
@@ -431,6 +434,7 @@ export class ConfigStore {
     await mkdir(baseDir, { recursive: true, mode: 0o700 })
 
     let config: ReceiverConfig
+    let legacyWarning: string | null = null
     if (!(await fileExists(resolvedPath))) {
       config = defaultConfig()
       await writeConfigFile(resolvedPath, config)
@@ -439,7 +443,9 @@ export class ConfigStore {
       const text = await readFile(resolvedPath, 'utf8')
       if (!text.trim()) throw configError(`配置文件为空：${resolvedPath}`)
       try {
-        config = normalizeConfig(parse(text))
+        const parsed = parse(text)
+        config = normalizeConfig(parsed)
+        legacyWarning = legacyAdminWarning(parsed, config.server)
       }
       catch (error) {
         if (error instanceof ReceiverError) throw error
@@ -448,6 +454,7 @@ export class ConfigStore {
     }
 
     const warnings = await validateConfigUsage(config, baseDir, { strict: false })
+    if (legacyWarning) warnings.push(legacyWarning)
     return new ConfigStore(resolvedPath, config, warnings)
   }
 

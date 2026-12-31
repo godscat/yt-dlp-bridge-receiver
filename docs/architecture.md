@@ -2,21 +2,20 @@
 
 ## Runtime Shape
 
-One headless Node.js process runs two Fastify listeners and one in-process task queue:
+One headless Node.js process runs one Fastify listener and one in-process task queue:
 
 | Listener | Default | Routes |
 | --- | --- | --- |
-| Submit | `127.0.0.1:17826` | `/api/v1/health`, `/api/v1/pair`, `/api/v1/submit` |
-| Admin + Web UI | `127.0.0.1:17827` | `/api/admin/*`, built Vue SPA |
+| HTTP | `127.0.0.1:17826` | `/api/v1/health`, `/api/v1/pair`, `/api/v1/submit`, `/api/admin/*`, built Vue SPA |
 
-Both hosts are validated as loopback at config load. The admin listener also serves `dist/web` when it exists.
+The host is validated as loopback at config load. The same listener also serves `dist/web` when it exists.
 
 Startup order (`src/server/index.ts`):
 
 1. Parse `--data-dir` / environment / platform default data directory.
 2. `ConfigStore.open()` creates `config.toml` on first run, normalizes/validates it, and creates or checks configured directories. Missing runtime/cookie paths become warnings instead of blocking startup, so the UI can fix them.
 3. Open SQLite (`receiver.db`), run schema migration (`PRAGMA user_version = 1`), create pairing manager and shared task service.
-4. Build and listen the two Fastify apps.
+4. Build and listen the single Fastify app.
 5. `TaskQueue.start()` marks tasks left in `running` as failed (interrupted), deletes stale cookie files, then pumps queued tasks.
 
 ## Data Model

@@ -2,7 +2,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import pkg from '../../package.json' with { type: 'json' }
-import { buildAdminApp, buildSubmitApp } from './app'
+import { buildApp } from './app'
 import { ConfigStore } from './config'
 import { createReceiverContext } from './context'
 import { ReceiverDatabase } from './db'
@@ -58,7 +58,7 @@ function helpText(): string {
     '  -h, --help          显示帮助',
     '  -v, --version       显示版本号',
     '',
-    '默认端口: 提交接口 127.0.0.1:17826，管理界面 127.0.0.1:17827',
+    '默认端口: 提交接口与管理界面共用 127.0.0.1:17826',
   ].join('\n')
 }
 
@@ -90,24 +90,21 @@ async function main(): Promise<void> {
   const webDir = process.env.YT_DLP_BRIDGE_WEB_DIR?.trim()
     || path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'web')
 
-  const submitApp = await buildSubmitApp(context, { logger: { level: logLevel } })
-  const adminApp = await buildAdminApp(context, { logger: { level: logLevel }, webDir })
+  const app = await buildApp(context, { logger: { level: logLevel }, webDir })
   const config = configStore.current
 
   try {
-    await submitApp.listen({ host: config.server.submitHost, port: config.server.submitPort })
-    await adminApp.listen({ host: config.server.adminHost, port: config.server.adminPort })
+    await app.listen({ host: config.server.submitHost, port: config.server.submitPort })
   }
   catch (error) {
-    await Promise.allSettled([submitApp.close(), adminApp.close()])
+    await Promise.allSettled([app.close()])
     db.close()
     throw error
   }
 
   await context.queue.start()
 
-  console.log(`[yt-dlp-bridge] 提交接口: ${formatEndpoint(config.server.submitHost, config.server.submitPort)}`)
-  console.log(`[yt-dlp-bridge] 管理界面: ${formatEndpoint(config.server.adminHost, config.server.adminPort)}`)
+  console.log(`[yt-dlp-bridge] 服务地址: ${formatEndpoint(config.server.submitHost, config.server.submitPort)}（提交接口与管理界面共用）`)
   console.log(`[yt-dlp-bridge] 数据目录: ${paths.dataDir}`)
   for (const warning of configStore.warnings) {
     console.warn(`[yt-dlp-bridge] 提示: ${warning}`)
@@ -121,7 +118,7 @@ async function main(): Promise<void> {
     shuttingDown = true
     console.log(`[yt-dlp-bridge] 收到 ${signal}，正在关闭...`)
     await context.queue.stop()
-    await Promise.allSettled([submitApp.close(), adminApp.close()])
+    await Promise.allSettled([app.close()])
     db.close()
   }
 

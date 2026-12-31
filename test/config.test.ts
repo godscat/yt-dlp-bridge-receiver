@@ -67,11 +67,9 @@ describe('config store', () => {
     process.env.USERPROFILE = dir
     try {
       const store = await ConfigStore.open(path.join(dir, 'data', 'config.toml'))
-      expect(store.current.server).toMatchObject({
+      expect(store.current.server).toEqual({
         submitHost: '127.0.0.1',
         submitPort: 17826,
-        adminHost: '127.0.0.1',
-        adminPort: 17827,
       })
       expect(store.current.download.directory).toBe(path.join(dir, 'Downloads', 'yt-dlp-bridge'))
       expect(store.current.cookies.mode).toBe('merge')
@@ -80,11 +78,30 @@ describe('config store', () => {
       const text = await readFile(store.configPath, 'utf8')
       expect(text).toContain('[server]')
       expect(text).toContain('[profiles]')
+      expect(text).not.toContain('adminHost')
+      expect(text).not.toContain('adminPort')
     }
     finally {
       process.env.HOME = homeBefore
       process.env.USERPROFILE = userProfileBefore
     }
+  })
+
+  it('ignores deprecated adminHost and adminPort with a warning', async () => {
+    const dir = await tempDir()
+    const configPath = await writeConfig(dir)
+    const legacy = (await readFile(configPath, 'utf8')).replace(
+      '[server]\n',
+      '[server]\nadminHost = "127.0.0.1"\nadminPort = 17827\n',
+    )
+    await writeFile(configPath, legacy, 'utf8')
+
+    const store = await ConfigStore.open(configPath)
+    expect(store.current.server).toEqual({
+      submitHost: '127.0.0.1',
+      submitPort: 17826,
+    })
+    expect(store.warnings.some(warning => warning.includes('已废弃'))).toBe(true)
   })
 
   it('round-trips profiles through TOML', async () => {

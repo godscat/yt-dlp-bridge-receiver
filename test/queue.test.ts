@@ -91,7 +91,7 @@ exit 0
 
     const token = makeToken()
     await pairTestClient(testEnv, token)
-    const submit = await testEnv.submitApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -155,7 +155,7 @@ exit 3
 `)
       },
     })
-    const submit = await testEnv.adminApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/tasks',
       payload: { url: 'https://example.com/video/2' },
@@ -180,7 +180,7 @@ exec sleep 30
 `)
       },
     })
-    const submit = await testEnv.adminApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/admin/tasks',
       payload: { url: 'https://example.com/video/3' },
@@ -188,7 +188,7 @@ exec sleep 30
     const taskId = parseJsonBody<{ data: { taskId: string } }>(submit.body).data.taskId
     await waitForTask(testEnv, taskId, current => current.status === 'running')
 
-    const cancel = await testEnv.adminApp.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
+    const cancel = await testEnv.app.inject({ method: 'POST', url: `/api/admin/tasks/${taskId}/cancel` })
     expect(cancel.statusCode).toBe(200)
     const task = await waitForTask(testEnv, taskId, current => current.status === 'canceled')
     expect(task.error).toBe('已取消')
@@ -200,7 +200,7 @@ describe('queue recovery and queued cancellation', () => {
     const testEnv = await env()
     const token = makeToken()
     await pairTestClient(testEnv, token)
-    const submit = await testEnv.submitApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },
@@ -239,7 +239,7 @@ describe('queue recovery and queued cancellation', () => {
     const testEnv = await env()
     const token = makeToken()
     await pairTestClient(testEnv, token)
-    const submit = await testEnv.submitApp.inject({
+    const submit = await testEnv.app.inject({
       method: 'POST',
       url: '/api/v1/submit',
       headers: { authorization: `Bearer ${token}` },

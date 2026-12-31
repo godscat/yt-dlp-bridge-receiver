@@ -66,7 +66,6 @@ export function registerAdminRoutes(app: FastifyInstance, context: ReceiverConte
       protocolVersion: PROTOCOL_VERSION,
       uptimeSeconds: Math.max(0, Math.floor((Date.now() - context.startedAt) / 1000)),
       submitEndpoint: formatEndpoint(config.server.submitHost, config.server.submitPort),
-      adminEndpoint: formatEndpoint(config.server.adminHost, config.server.adminPort),
       queue: context.db.countByStatus(),
       pairing: context.pairing.status(),
       configPath: context.configStore.configPath,
