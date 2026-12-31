@@ -1,7 +1,7 @@
 {
   "name": "yt-dlp-bridge-receiver",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "packageManager": "pnpm@12.14.0",
   "description": "Windows headless receiver and Web UI for the yt-dlp Bridge userscript",
