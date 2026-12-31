@@ -8,6 +8,7 @@ import { editableConfig } from '../config'
 import { ReceiverError } from '../errors'
 import { formatEndpoint } from '../paths'
 import { testYtDlpRuntime } from '../runtime-test'
+import { sendTaskFile } from '../task-file'
 import { toTaskDetail, toTaskSummary } from '../task-view'
 import { isRecord, requireRecordBody } from '../validation'
 
@@ -125,18 +126,29 @@ export function registerAdminRoutes(app: FastifyInstance, context: ReceiverConte
     const filter = parseTaskListQuery(request.query)
     const result = context.db.listTasks(filter)
     return ok({
-      items: result.items.map(toTaskSummary),
+      items: await Promise.all(result.items.map(toTaskSummary)),
       total: result.total,
       limit: filter.limit,
       offset: filter.offset,
     })
   })
 
+  app.post('/api/admin/tasks/cleanup', async () => {
+    return ok({ deleted: context.db.cleanupSucceededTasks() })
+  })
+
   app.get('/api/admin/tasks/:id', async (request) => {
     const { id } = request.params as { id: string }
     const task = context.db.getTask(id)
     if (!task) throw new ReceiverError('TASK_NOT_FOUND', '任务不存在', 404)
-    return ok(toTaskDetail(task))
+    return ok(await toTaskDetail(task))
+  })
+
+  app.get('/api/admin/tasks/:id/file', async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const task = context.db.getTask(id)
+    if (!task) throw new ReceiverError('TASK_NOT_FOUND', '任务不存在', 404)
+    return sendTaskFile(task, request, reply)
   })
 
   app.post('/api/admin/tasks/:id/cancel', async (request) => {

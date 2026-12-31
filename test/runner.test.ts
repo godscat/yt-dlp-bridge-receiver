@@ -14,6 +14,8 @@ describe('runner helpers', () => {
       '--ignore-config',
       '--newline',
       '--no-playlist',
+      '--encoding',
+      'utf-8',
       '-P',
       '/downloads',
       '-o',

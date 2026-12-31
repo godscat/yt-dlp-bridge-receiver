@@ -189,6 +189,8 @@ export interface TaskSummary {
   error: string | null
   exitCode: number | null
   outputPath: string | null
+  /** Null unless the task succeeded with an output path */
+  fileExists: boolean | null
   createdAt: string
   startedAt: string | null
   finishedAt: string | null

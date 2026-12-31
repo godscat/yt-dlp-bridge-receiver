@@ -363,6 +363,11 @@ export class ReceiverDatabase {
     return Number(result.changes) > 0
   }
 
+  cleanupSucceededTasks(): number {
+    const result = this.db.prepare('DELETE FROM tasks WHERE status = \'succeeded\'').run()
+    return Number(result.changes)
+  }
+
   markRunningInterrupted(at: string): number {
     const result = this.db.prepare(`
       UPDATE tasks SET status = 'failed', finished_at = ?, updated_at = ?,

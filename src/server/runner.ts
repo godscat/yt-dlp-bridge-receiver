@@ -19,7 +19,9 @@ export interface YtDlpRunResult {
 type ArgsTask = Pick<TaskRecord, 'url' | 'downloadDirectory' | 'filenameTemplate' | 'referer' | 'extraArgs'>
 
 export function buildYtDlpArgs(task: ArgsTask, cookieFile: string | null): string[] {
-  const args = ['--ignore-config', '--newline', '--no-playlist']
+  // Windows yt-dlp may print non-ASCII paths in the console code page even with
+  // PYTHONIOENCODING set; force UTF-8 so logs and output paths decode correctly.
+  const args = ['--ignore-config', '--newline', '--no-playlist', '--encoding', 'utf-8']
   args.push('-P', task.downloadDirectory)
   args.push('-o', task.filenameTemplate)
   if (cookieFile) args.push('--cookies', cookieFile)

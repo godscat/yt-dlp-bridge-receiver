@@ -14,6 +14,7 @@
 - 把发送端传来的 JSON Cookie 转成 yt-dlp 需要的 Netscape 临时文件；支持 `merge` / `browser` / `file` / `none` 四种模式。
 - TOML 配置（默认下载位置、默认 yt-dlp、Cookie 设置、站点 profile），Web UI 保存时会校验路径和可执行文件。
 - Vue 3 + Vite Web UI：概览、配对与客户端管理、任务历史与日志、手动提交 URL、配置与运行时测试。
+- 已下载任务可在浏览器内查看（视频/音频/图片等安全媒体内联，其他类型强制下载），并显示输出文件是否存在；支持一键清理已完成任务记录（不会删除磁盘文件）。
 - 仅监听回环地址；提交接口与管理 Web UI 共用同一端口（默认 `17826`）。
 
 ## 环境要求
@@ -106,7 +107,7 @@ node dist\server\index.js
 | `extraArgs` | `[]` | 所有任务都会追加的参数；也用于传 `--ffmpeg-location`、`--js-runtimes` 等 |
 | `usePageReferer` | `true` | 未配置站点 Referer 时，把发送端 `pageUrl` 作为 `--referer` |
 
-接收端固定传入 `--ignore-config --newline --no-playlist`，然后依次追加 `-P`/`-o`/`--cookies`/`--referer`、全局 `extraArgs`、选中的预设参数、站点 `extraArgs` 和 URL。需要读取 yt-dlp 用户配置时，请通过 `extraArgs` 显式传参。
+接收端固定传入 `--ignore-config --newline --no-playlist --encoding utf-8`，然后依次追加 `-P`/`-o`/`--cookies`/`--referer`、全局 `extraArgs`、选中的预设参数、站点 `extraArgs` 和 URL。`--encoding utf-8` 用于避免 Windows 下中文文件名在日志/输出路径中变成乱码；需要读取 yt-dlp 用户配置时，请通过 `extraArgs` 显式传参。
 
 ### `[cookies]`
 
@@ -184,6 +185,7 @@ preset = "other-best-av"
 
 - **概览**：运行状态、队列统计、接收端地址、当前下载目录与 yt-dlp 路径、配置警告。
 - **下载任务**：任务历史、状态过滤、进度、取消/删除、日志与详情（输出文件、退出码、实际传给 yt-dlp 的参数、Referer）、手动提交 URL。
+- 任务历史会显示已完成任务的输出文件是否仍存在；文件存在时提供“查看”按钮，文件不存在时只提示状态，不改变任务状态。“清理已完成”只删除已完成任务记录，不会删除已下载的文件。
 - **配对**：生成/关闭配对码、查看已配对客户端、撤销客户端。
 - **配置**：默认下载目录与文件名模板、并发与等待上限、yt-dlp 路径与运行时测试、默认/站点预设、额外参数、Cookie 模式/文件、站点 profile 编辑。
 
@@ -209,6 +211,8 @@ HTTP 服务（默认 `127.0.0.1:17826`，发送端提交接口、管理 API 与 
 - `GET/POST /api/admin/pairing/code`、`GET/DELETE /api/admin/pairing`
 - `GET /api/admin/clients`、`DELETE /api/admin/clients/:id`
 - `GET/POST /api/admin/tasks`、`GET/DELETE /api/admin/tasks/:id`、`POST /api/admin/tasks/:id/cancel`
+- `GET /api/admin/tasks/:id/file`：仅限 `succeeded` 且有输出文件的任务；支持单段 HTTP Range，安全媒体内联预览，其他类型以 `application/octet-stream` 强制下载。
+- `POST /api/admin/tasks/cleanup`：删除全部 `succeeded` 任务记录，成功响应 `data` 为 `{ "deleted": number }`，不会删除输出文件。
 
 响应错误统一为 `{ "ok": false, "error": { "code": "...", "message": "..." } }`；管理 API 成功响应为 `{ "ok": true, "data": ... }`。
 
@@ -219,6 +223,7 @@ HTTP 服务（默认 `127.0.0.1:17826`，发送端提交接口、管理 API 与 
 - Cookie 临时文件权限为 `0600`（POSIX），Windows 下继承用户数据目录 ACL；任务结束即删除。
 - Cookie 不写入 SQLite、不写入日志；任务日志只包含 yt-dlp 输出。
 - `extraArgs` 等价于执行 yt-dlp 的额外参数，请只配置可信内容。
+- 任务文件访问只使用数据库记录的 `outputPath`，不接受客户端路径；只有白名单媒体类型使用 `inline`，HTML 等类型强制 `attachment` 下载。
 
 ## Windows 登录时自启（任务计划程序）
 
@@ -245,9 +250,9 @@ pnpm build
 pnpm check   # 以上四项依次执行
 ```
 
-测试使用 Vitest；队列和运行时测试中依赖 `#!/bin/sh` 假脚本的用例在 Windows 上跳过，其余 API/配置/Cookie/预设测试跨平台。2026-12-25 在 WSL（Node 24.19.0）验证 44 项测试与真实进程冒烟；2026-12-26 增加 MediaDownloader 预设与完整参数展示后在 Windows（Node v26.13.0）验证 50 项通过、4 项 shell 用例跳过，WSL 隔离副本全量 54 项通过。
+测试使用 Vitest；队列和运行时测试中依赖 `#!/bin/sh` 假脚本的用例在 Windows 上跳过，其余 API/配置/Cookie/预设测试跨平台。2026-12-25 在 WSL（Node 24.19.0）验证 44 项测试与真实进程冒烟；2026-12-26 增加 MediaDownloader 预设与完整参数展示后在 Windows（Node v26.13.0）验证 50 项通过、4 项 shell 用例跳过，WSL 隔离副本全量 54 项通过；2026-12-31 增加任务文件预览、文件存在检测与已完成任务清理后在 WSL 验证 9 个测试文件、59 项通过。
 
-注意：`node_modules` 与平台相关（原生依赖会区分 Windows/WSL）。不要在同一份目录里交替用 WSL 和 Windows 安装/运行；当前仓库的 `node_modules` 是 Windows 平台。
+注意：`node_modules` 与平台相关（原生依赖会区分 Windows/WSL）。切换运行平台时如果遇到原生依赖加载失败，请在该平台重新执行 `pnpm install`。
 
 ## 发布
 

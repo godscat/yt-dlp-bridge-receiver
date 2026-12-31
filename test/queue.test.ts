@@ -132,6 +132,7 @@ exit 0
     const args = argsText.split('\n').filter(Boolean)
     expect(args).toContain('--ignore-config')
     expect(args).toContain('--no-playlist')
+    expect(args[args.indexOf('--encoding') + 1]).toBe('utf-8')
     expect(args).toContain('--write-subs')
     expect(args).toContain('--referer')
     expect(args).toContain('https://www.example.com/watch/1')

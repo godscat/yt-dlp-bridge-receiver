@@ -358,6 +358,10 @@ pre code {
   opacity: 0.55;
 }
 
+a.btn {
+  text-decoration: none;
+}
+
 .btn-primary {
   background: var(--primary);
   color: #fff;
@@ -542,6 +546,20 @@ pre code {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.task-file-status {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.file-status-existing {
+  color: var(--success);
+}
+
+.file-status-missing {
+  color: var(--danger);
 }
 
 .badge {

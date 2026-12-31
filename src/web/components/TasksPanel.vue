@@ -15,6 +15,7 @@ const message = ref('')
 const selectedId = ref('')
 const detail = ref<TaskDetail | null>(null)
 const busyId = ref('')
+const cleanupBusy = ref(false)
 const manualUrl = ref('')
 const manualTitle = ref('')
 const manualBusy = ref(false)
@@ -57,6 +58,16 @@ function sourceLabel(source: TaskSummary['source']): string {
   return source === 'sender' ? '浏览器' : '手动'
 }
 
+function fileStatusText(value: boolean | null): string {
+  if (value === true) return '文件存在'
+  if (value === false) return '文件不存在'
+  return '无输出文件'
+}
+
+function taskFileUrl(taskId: string): string {
+  return `/api/admin/tasks/${encodeURIComponent(taskId)}/file`
+}
+
 function quoteArg(arg: string): string {
   return /[\s"]/u.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg
 }
@@ -68,7 +79,8 @@ function formatArgs(args: string[]): string {
 const detailArgs = computed(() => {
   const task = detail.value
   if (!task) return []
-  const args = ['--ignore-config', '--newline', '--no-playlist', '-P', task.downloadDirectory, '-o', task.filenameTemplate]
+  const args = ['--ignore-config', '--newline', '--no-playlist', '--encoding', 'utf-8']
+  args.push('-P', task.downloadDirectory, '-o', task.filenameTemplate)
   if (task.hasCookies) args.push('--cookies', '<任务临时Cookie文件>')
   if (task.referer) args.push('--referer', task.referer)
   args.push(...task.extraArgs, task.url)
@@ -193,6 +205,28 @@ async function deleteTask(task: TaskSummary): Promise<void> {
   }
 }
 
+async function cleanupSucceededTasks(): Promise<void> {
+  if (!window.confirm('清理所有已完成任务记录，已下载的文件不会被删除。')) return
+  cleanupBusy.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    const result = await apiSend<{ deleted: number }>('/api/admin/tasks/cleanup', 'POST')
+    const selectedTaskDeleted = detail.value?.status === 'succeeded'
+      || tasks.value.some(task => task.id === selectedId.value && task.status === 'succeeded')
+    if (selectedTaskDeleted) closeDetail()
+    offset.value = 0
+    message.value = `已清理 ${result.deleted} 条已完成任务记录`
+    await loadList()
+  }
+  catch (caught) {
+    error.value = errorText(caught)
+  }
+  finally {
+    cleanupBusy.value = false
+  }
+}
+
 watch(statusFilter, () => {
   offset.value = 0
   void loadList()
@@ -268,6 +302,14 @@ onUnmounted(() => {
           <button class="btn btn-small btn-secondary" type="button" :disabled="loading" @click="loadList()">
             刷新
           </button>
+          <button
+            class="btn btn-small btn-danger-ghost"
+            type="button"
+            :disabled="cleanupBusy || loading"
+            @click="cleanupSucceededTasks"
+          >
+            {{ cleanupBusy ? '清理中…' : '清理已完成' }}
+          </button>
         </div>
       </div>
 
@@ -319,6 +361,16 @@ onUnmounted(() => {
                 <span class="badge" :class="`badge-${task.status}`">
                   {{ statusLabels[task.status] }}
                 </span>
+                <div
+                  v-if="task.status === 'succeeded'"
+                  class="task-file-status"
+                  :class="{
+                    'file-status-existing': task.fileExists === true,
+                    'file-status-missing': task.fileExists === false,
+                  }"
+                >
+                  {{ fileStatusText(task.fileExists) }}
+                </div>
                 <div v-if="task.error" class="task-error" :title="task.error">
                   {{ task.error }}
                 </div>
@@ -340,6 +392,15 @@ onUnmounted(() => {
                 <button class="btn btn-small btn-secondary" type="button" @click="openDetail(task)">
                   日志
                 </button>
+                <a
+                  v-if="task.status === 'succeeded' && task.fileExists === true"
+                  class="btn btn-small btn-secondary"
+                  :href="taskFileUrl(task.id)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  查看
+                </a>
                 <button
                   v-if="task.status === 'queued' || task.status === 'running'"
                   class="btn btn-small btn-danger-ghost"
@@ -395,6 +456,17 @@ onUnmounted(() => {
         <div>
           <span class="detail-label">来源</span>
           <span>{{ sourceLabel(detail.source) }}<template v-if="detail.clientId"> / {{ detail.clientId.slice(0, 12) }}…</template></span>
+        </div>
+        <div v-if="detail.status === 'succeeded'">
+          <span class="detail-label">文件状态</span>
+          <span
+            :class="{
+              'file-status-existing': detail.fileExists === true,
+              'file-status-missing': detail.fileExists === false,
+            }"
+          >
+            {{ fileStatusText(detail.fileExists) }}
+          </span>
         </div>
         <div>
           <span class="detail-label">站点配置</span>

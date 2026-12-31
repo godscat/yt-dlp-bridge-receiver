@@ -1,7 +1,13 @@
 import type { TaskDetail, TaskSummary } from '../shared/types'
 import type { TaskRecord } from './db'
+import { fileExists } from './paths'
 
-export function toTaskSummary(task: TaskRecord): TaskSummary {
+async function taskFileExists(task: TaskRecord): Promise<boolean | null> {
+  if (task.status !== 'succeeded' || !task.outputPath) return null
+  return fileExists(task.outputPath)
+}
+
+export async function toTaskSummary(task: TaskRecord): Promise<TaskSummary> {
   return {
     id: task.id,
     status: task.status,
@@ -18,15 +24,16 @@ export function toTaskSummary(task: TaskRecord): TaskSummary {
     error: task.error,
     exitCode: task.exitCode,
     outputPath: task.outputPath,
+    fileExists: await taskFileExists(task),
     createdAt: task.createdAt,
     startedAt: task.startedAt,
     finishedAt: task.finishedAt,
   }
 }
 
-export function toTaskDetail(task: TaskRecord): TaskDetail {
+export async function toTaskDetail(task: TaskRecord): Promise<TaskDetail> {
   return {
-    ...toTaskSummary(task),
+    ...await toTaskSummary(task),
     log: task.log,
     extraArgs: [...task.extraArgs],
     referer: task.referer,

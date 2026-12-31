@@ -68,7 +68,7 @@ On restart, `running` becomes `failed` with a restart message; `queued` tasks re
 Runner (`src/server/runner.ts`) builds:
 
 ```
---ignore-config --newline --no-playlist
+--ignore-config --newline --no-playlist --encoding utf-8
 -P <downloadDirectory>
 -o <filenameTemplate>
 [--cookies <task cookie file>]
@@ -79,7 +79,14 @@ Runner (`src/server/runner.ts`) builds:
 
 It captures stdout/stderr line-by-line, parses `[download] NN.N%` progress, captures best-effort output paths from destination/merge/move lines, keeps a 64 KiB log tail, and persists progress at most once per second. Exit code 0 → `succeeded`; non-zero/spawn error/signal → `failed`; canceled controller → `canceled`.
 
-`--newline` makes progress lines newline-separated. `PYTHONIOENCODING=utf-8` is set for the child.
+`--newline` makes progress lines newline-separated. `PYTHONIOENCODING=utf-8` is set for the child, and `--encoding utf-8` is passed because bundled Windows yt-dlp builds may still emit the console code page (observed with Chinese filenames). This keeps logs and captured output paths valid UTF-8.
+
+### Task files and cleanup
+
+- Task summaries/details include `fileExists`: `null` unless the task is `succeeded` with a non-empty `outputPath`; otherwise an async `fs.stat` check reports whether the path is a regular file. List checks run concurrently. Moving or deleting a file only changes this derived flag and never changes the task status.
+- `GET /api/admin/tasks/:id/file` reads only the `outputPath` stored on that task. Missing tasks return 404 `TASK_NOT_FOUND`; non-`succeeded` tasks or tasks without `outputPath` return 409 `TASK_FILE_UNAVAILABLE`; missing/non-regular files return 404 `TASK_FILE_NOT_FOUND`.
+- The file response supports single-segment byte ranges (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`) with 200/206 and 416 responses, plus `Accept-Ranges`, `Content-Range`, and `Content-Length`. Only a whitelist of video/audio/image extensions is served inline with its media type; everything else is `application/octet-stream` with `Content-Disposition: attachment`. Filenames use an RFC 5987 `filename*` value.
+- `POST /api/admin/tasks/cleanup` runs one `DELETE FROM tasks WHERE status = 'succeeded'` and returns `{ ok: true, data: { deleted } }`. It never touches output files or non-`succeeded` rows.
 
 ## Parameter Presets
 
@@ -136,6 +143,8 @@ Effective values fall back from profile to global config: download directory, yt
 
 Protocol routes (`/api/v1/pair`, `/api/v1/submit`) return the sender-protocol shapes on success and `{ ok: false, error: { code, message } }` on failure. Admin routes return `{ ok: true, data }` or the same error envelope. Fastify parser errors map to `BODY_TOO_LARGE` (413), `INVALID_JSON` (400), `INVALID_REQUEST` (empty body), and `UNSUPPORTED_MEDIA_TYPE` (415).
 
+The task file route is the only admin route that returns a file stream instead of `{ ok: true, data }`; its error responses still use the standard error envelope.
+
 ## Security Model
 
 - Loopback only; admin API has no authentication and must not be exposed through tunnels/reverse proxies.
@@ -143,6 +152,7 @@ Protocol routes (`/api/v1/pair`, `/api/v1/submit`) return the sender-protocol sh
 - Constant-time compares for pairing code and token hash.
 - Cookie content never enters SQLite or task logs; temp files are per-task and deleted.
 - Task URLs and yt-dlp output remain in history; URLs may contain sensitive query parameters.
+- Task files can only be read through a task's stored `outputPath`; inline serving is restricted to media MIME types, so HTML/SVG/other active content is forced to download as `application/octet-stream`.
 
 ## Testing
 
@@ -151,6 +161,7 @@ Protocol routes (`/api/v1/pair`, `/api/v1/submit`) return the sender-protocol sh
 - `test/pairing.test.ts`: TTL, attempts, single-use, regeneration.
 - `test/config.test.ts`: first-run defaults, TOML round-trip, validation, array-to-record profile update, serialized updates, failed updates preserving current config.
 - `test/api.test.ts`: health/pair/submit/401/validation/queue limit, admin config/clients/tasks/runtime/pairing, manual submit cookie file, no cookie leakage.
+- `test/task-files.test.ts`: `fileExists` true/false/null and updates after a move, full/range streaming, MIME/disposition safety, 404/409/416 errors, and cleanup preserving files/non-`succeeded` records.
 - `test/queue.test.ts`: fake yt-dlp success/failure/cancel, args/cookie merge capture, startup interruption cookie cleanup, queued cancellation.
 - `test/helpers.ts`: temp env builder, pairing helper, fake executable script writer, task polling.
 
